@@ -18,12 +18,42 @@
 
 namespace Colopl\TiDB;
 
+use Colopl\TiDB\Query\Builder;
+use Colopl\TiDB\Query\Grammar as QueryGrammar;
+use Colopl\TiDB\Query\Processor;
 use Colopl\TiDB\Schema\Blueprint;
 use Colopl\TiDB\Schema\Grammar as SchemaGrammar;
+use Illuminate\Database\Events\StatementPrepared;
 use Illuminate\Database\MySqlConnection;
 
 class Connection extends MySqlConnection
 {
+    public function getDriverTitle()
+    {
+        return 'TiDB';
+    }
+
+    public function query()
+    {
+        return new Builder($this);
+    }
+
+    /** @internal A statement listener can override the connection's fetch mode. */
+    public function getDefaultFetchMode(): ?int
+    {
+        return $this->events?->hasListeners(StatementPrepared::class) ? null : $this->fetchMode;
+    }
+
+    protected function getDefaultQueryGrammar()
+    {
+        return new QueryGrammar($this);
+    }
+
+    protected function getDefaultPostProcessor()
+    {
+        return new Processor;
+    }
+
     public function getSchemaBuilder()
     {
         $builder = parent::getSchemaBuilder();

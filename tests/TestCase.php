@@ -21,10 +21,43 @@ use Colopl\TiDB\Connection;
 use Colopl\TiDB\Schema\Blueprint;
 use Colopl\TiDB\TiDBServiceProvider;
 use Illuminate\Database\Connectors\MySqlConnector;
+use PDOException;
 
 class TestCase extends \Orchestra\Testbench\TestCase
 {
     protected static $databasePrepared = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (static::$databasePrepared) {
+            return;
+        }
+
+        $config = config('database.connections.main');
+        $database = $config['database'];
+        $config['database'] = null;
+
+        // Compose starts TiDB before the test container, but the SQL port may not be ready.
+        $pdo = retry(
+            30,
+            static fn () => (new MySqlConnector)->connect($config),
+            1000,
+            static fn ($e) => $e instanceof PDOException && in_array($e->getCode(), [2002, 2003], true)
+        );
+        $pdo->exec('CREATE DATABASE '.$database);
+        register_shutdown_function(static function () use ($pdo, $database) {
+            $pdo->exec('DROP DATABASE '.$database);
+        });
+
+        $this->getConnection()->getSchemaBuilder()->create('User', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+        });
+
+        static::$databasePrepared = true;
+    }
 
     protected function tearDown(): void
     {
@@ -36,52 +69,13 @@ class TestCase extends \Orchestra\Testbench\TestCase
     {
         /** @var Connection $conn */
         foreach ($this->app['db']->getConnections() as $conn) {
-            $tables = $conn->getSchemaBuilder()->getTables($conn->getDatabaseName());
-            foreach ($tables as $table) {
-                $conn->query()->from($table['name'])->delete();
-            }
-        }
-    }
-
-    protected function getConnection($connection = null, $table = null)
-    {
-        if (!static::$databasePrepared) {
-            $config = config('database.connections.main');
-            $database = $config['database'];
-            $config['database'] = null;
-            $pdo = (new MySqlConnector)->connect($config);
-            $pdo->exec('CREATE DATABASE '.$database);
-            register_shutdown_function(static function () use ($pdo, $database) {
-                $pdo->exec('DROP DATABASE '.$database);
+            $schema = $conn->getSchemaBuilder();
+            $schema->withoutForeignKeyConstraints(function () use ($conn, $schema) {
+                foreach ($schema->getTables($conn->getDatabaseName()) as $table) {
+                    $conn->table($table['name'])->delete();
+                }
             });
-
-            $conn = parent::getConnection();
-
-            $builder = $conn->getSchemaBuilder();
-
-            $builder->create('User', function(Blueprint $table) {
-                $table->id();
-                $table->string('name', 255);
-            });
-
-            static::$databasePrepared = true;
-
-            return $conn;
         }
-
-        return parent::getConnection();
-    }
-
-    /**
-     * @return string[]
-     */
-    protected function getTestDatabaseDDLs(): array
-    {
-        $ddlFile = __DIR__ . '/test.ddl';
-        return collect(explode(';', file_get_contents($ddlFile)))
-            ->map(function($ddl) { return trim($ddl); })
-            ->filter()
-            ->all();
     }
 
     protected function getPackageProviders($app)

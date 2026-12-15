@@ -8,8 +8,8 @@
   ],
   "require": {
     "php": "^8.2",
-    "ext-json": "*",
     "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
     "laravel/framework": "^12.0 || ^13.0"
   },
   "conflict": {
@@ -17,7 +17,12 @@
   },
   "require-dev": {
     "orchestra/testbench": "^10.0 || ^11.0",
-    "phpunit/phpunit": "^11.5 || ^12.5"
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^11.5 || ^12.5 || ^13.0"
+  },
+  "scripts": {
+    "analyse": "phpstan analyse src --level=max --memory-limit=512M --no-progress",
+    "test": "phpunit"
   },
   "autoload": {
     "psr-4": {

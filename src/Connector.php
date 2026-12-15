@@ -23,19 +23,20 @@ use PDO;
 class Connector extends MySqlConnector
 {
     /**
-     * This override allows change in replica read mode by setting options.replica_read
+     * Set the replica read mode with the top-level replica_read connection option.
      * @see https://docs.pingcap.com/tidb/stable/follower-read
      *
-     * @param array $config
+     * @param array{replica_read?: string, ...} $config
      * @return PDO
      */
     public function connect(array $config)
     {
         $pdo = parent::connect($config);
 
-        if (isset($config['replica_read'])) {
-            $mode = preg_replace('/[^a-zA-Z0-9_-]+/', '', $config['replica_read']);
-            $pdo->exec("set @@tidb_replica_read='{$mode}'");
+        // Trim whitespace only. PHP's default trim() also removes NUL bytes.
+        $mode = trim($config['replica_read'] ?? '', " \t\n\r\v\f");
+        if ($mode !== '') {
+            $pdo->prepare('set @@tidb_replica_read = ?')->execute([$mode]);
         }
 
         return $pdo;

@@ -19,6 +19,7 @@ namespace Colopl\TiDB\Tests;
 
 use Colopl\TiDB\Connection;
 use Colopl\TiDB\Connector;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class ConnectionTest extends TestCase
 {
@@ -26,8 +27,20 @@ class ConnectionTest extends TestCase
     {
         $conn = $this->getConnection();
         self::assertInstanceOf(Connection::class, $conn);
+        self::assertSame('TiDB', $conn->getDriverTitle());
         self::assertNotEmpty($conn->getName());
         $conn->disconnect();
+    }
+
+    public function testDefaultSchemaListExcludesSystemSchemas(): void
+    {
+        $conn = $this->getConnection();
+        $names = array_column($conn->getSchemaBuilder()->getSchemas(), 'name');
+        self::assertContains($conn->getDatabaseName(), $names);
+        self::assertSame([], array_intersect(
+            ['information_schema', 'metrics_schema', 'mysql', 'performance_schema', 'sys'],
+            array_map('strtolower', $names)
+        ));
     }
 
     public function testSelectQuery()
@@ -85,13 +98,31 @@ class ConnectionTest extends TestCase
         self::assertEquals($data['@@tidb_replica_read'], $mode);
     }
 
-    public function testReplicaReadsWithWrongName()
+    public function testBlankReplicaReadPreservesTheSessionDefault(): void
     {
-        $this->expectExceptionMessage("SQLSTATE[42000]: Syntax error or access violation: 1231 Variable 'tidb_replica_read' can't be set to the value of 'random_name'");
-
         $config = config('database.connections.main');
         $config['database'] = null;
-        $config['replica_read'] = 'random_name';
+        $readMode = static fn (array $options) => (new Connector)->connect($options)
+            ->query('select @@tidb_replica_read')->fetchColumn();
+        $default = $readMode($config);
+
+        foreach (['', " \t\n\r\v\f"] as $mode) {
+            self::assertSame($default, $readMode($config + ['replica_read' => $mode]));
+        }
+        self::assertSame('follower', $readMode($config + ['replica_read' => ' follower ']));
+    }
+
+    #[TestWith(['random_name'])]
+    #[TestWith(['leader!'])]
+    #[TestWith(["follower\0"], 'trailing NUL')]
+    public function testInvalidReplicaReadIsRejectedByTiDB(string $mode): void
+    {
+        $config = config('database.connections.main');
+        $config['database'] = null;
+        $config['replica_read'] = $mode;
+
+        $this->expectException(\PDOException::class);
+        $this->expectExceptionMessage("1231 Variable 'tidb_replica_read'");
         (new Connector)->connect($config);
     }
 }

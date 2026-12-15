@@ -17,9 +17,13 @@
 
 namespace Colopl\TiDB\Schema;
 
-use Illuminate\Database\Schema\Blueprint as BaseBluePrint;
+use Illuminate\Database\Schema\Blueprint as BaseBlueprint;
+use Illuminate\Support\Fluent;
 
-class Blueprint extends BaseBluePrint
+/**
+ * @method ColumnDefinition bigInteger(string $column, bool $autoIncrement = false, bool $unsigned = false)
+ */
+class Blueprint extends BaseBlueprint
 {
     /**
      * @var int
@@ -32,6 +36,42 @@ class Blueprint extends BaseBluePrint
     public $preSplitRegions;
 
     /**
+     * Laravel consumes fluent indexes and appends commands such as the
+     * AUTO_INCREMENT starting value on every CREATE or ALTER compilation.
+     *
+     * @return array<mixed>
+     */
+    public function toSql()
+    {
+        $columns = $this->columns;
+        $commands = $this->commands;
+
+        try {
+            $copies = [];
+            foreach ($columns as $index => $original) {
+                $column = clone $original;
+                // MODIFY retains the existing AUTO_RANDOM primary key.
+                if ($column['change'] && $column['autoRandom'] && $column['primary']) {
+                    unset($column['primary']);
+                }
+
+                $this->columns[$index] = $column;
+                $copies[spl_object_id($original)] = $column;
+            }
+
+            // ALTER also stores these columns as commands. Type compilers can set defaults on them.
+            foreach ($commands as $index => $command) {
+                $this->commands[$index] = $copies[spl_object_id($command)] ?? $command;
+            }
+
+            return parent::toSql();
+        } finally {
+            $this->columns = $columns;
+            $this->commands = $commands;
+        }
+    }
+
+    /**
      * @param string $column
      * @return ColumnDefinition
      */
@@ -41,35 +81,49 @@ class Blueprint extends BaseBluePrint
     }
 
     /**
-     * @param string $column
-     * @param false $autoIncrement
-     * @param false $unsigned
-     * @return \Illuminate\Database\Schema\ColumnDefinition
-     */
-    public function bigInteger($column, $autoIncrement = false, $unsigned = false)
-    {
-        return parent::bigInteger($column, $autoIncrement, $unsigned);
-    }
-
-    /**
      * @param  string  $type
      * @param  string  $name
-     * @param  array  $parameters
+     * @param  array<string, mixed>  $parameters
      * @return ColumnDefinition
      */
     public function addColumn($type, $name, array $parameters = [])
     {
-        $def = new ColumnDefinition(
+        $definition = new ColumnDefinition(
             array_merge(compact('type', 'name'), $parameters)
         );
 
-        $this->addColumnDefinition($def);
+        $this->addColumnDefinition($definition);
 
-        return $def;
+        return $definition;
     }
 
     /**
-     * @param int $bits
+     * @deprecated Inline indexes are now compiled by the TiDB grammar.
+     * @param callable(Fluent<string, mixed>): void $callback
+     * @return void
+     */
+    public function useAndNullifyIndexCommands(callable $callback)
+    {
+        foreach ($this->commands as $index => $command) {
+            if (in_array($command['name'], ['primary', 'unique', 'index', 'spatialIndex'], true)) {
+                $callback($command);
+                $command['name'] = 'nothing';
+                unset($this->commands[$index]);
+            }
+        }
+    }
+
+    /**
+     * @deprecated Retained for compatibility with v2.0.
+     * @return array{}
+     */
+    public function compileNothing()
+    {
+        return [];
+    }
+
+    /**
+     * @return void
      */
     public function shardRowIdBits(int $bits)
     {
@@ -77,29 +131,10 @@ class Blueprint extends BaseBluePrint
     }
 
     /**
-     * @param int $regions
+     * @return void
      */
     public function preSplitRegions(int $regions)
     {
         $this->preSplitRegions = $regions;
-    }
-
-    /**
-     * @return void
-     */
-    public function useAndNullifyIndexCommands(callable $callback)
-    {
-        foreach ($this->commands as $index => $command) {
-            if (in_array($command->name, ['primary', 'unique', 'index', 'spatialIndex'], true)) {
-                $callback($command);
-                $command->name = 'nothing';
-                unset($this->commands[$index]);
-            }
-        }
-    }
-
-    public function compileNothing()
-    {
-        return [];
     }
 }

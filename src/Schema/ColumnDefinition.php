@@ -18,10 +18,18 @@
 namespace Colopl\TiDB\Schema;
 
 use Illuminate\Database\Schema\ColumnDefinition as BaseColumnDefinition;
+use InvalidArgumentException;
 
-/**
- * @method $this autoRandom(int $shard_bits = null) Set INTEGER columns as auto-random (primary key)
- */
 class ColumnDefinition extends BaseColumnDefinition
 {
+    public function autoRandom(int|bool|null $shard_bits = null): static
+    {
+        if (is_int($shard_bits) && ($shard_bits < 1 || $shard_bits > 15)) {
+            throw new InvalidArgumentException('AUTO_RANDOM shard bits must be between 1 and 15.');
+        }
+
+        $this->attributes['autoRandom'] = $shard_bits ?? true;
+
+        return $this;
+    }
 }

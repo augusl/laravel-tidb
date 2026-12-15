@@ -17,18 +17,18 @@
 
 namespace Colopl\TiDB;
 
+use Closure;
 use Illuminate\Support\ServiceProvider;
+use PDO;
 
 class TiDBServiceProvider extends ServiceProvider
 {
     public function register()
     {
-        $this->app->bind('db.connector.tidb', function() {
-            return new Connector;
-        });
+        $this->app->bind('db.connector.tidb', Connector::class);
 
-        Connection::resolverFor('tidb', function ($pdo, $database, $prefix, $config) {
-            return new Connection($pdo, $database, $prefix, $config);
-        });
+        Connection::resolverFor('tidb', static fn (Closure|PDO $pdo, ?string $database, ?string $prefix, array $config) =>
+            new Connection($pdo, $database ?? '', $prefix ?? '', $config)
+        );
     }
 }

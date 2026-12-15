@@ -5,7 +5,8 @@ permissions:
   contents: read
 
 jobs:
-  Run-PHPUnit:
+  tests:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }} / TiDB ${{ matrix.tidb }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -13,16 +14,26 @@ jobs:
         include:
           - laravel: 12
             php: '8.2'
+            tidb: v7.0.0
           - laravel: 13
             php: '8.3'
+            tidb: v7.0.0
           - laravel: 13
             php: '8.5'
+            tidb: v8.5.8
+    env:
+      TIDB_VERSION: ${{ matrix.tidb }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker compose build --build-arg PHP_VERSION=${{ matrix.php }} test
-      - name: Test against TiDB
+      - name: Validate, analyse and test
         run: |
           docker compose run --rm test /bin/sh -ec '
+            composer validate --strict
             composer update --with laravel/framework:^${{ matrix.laravel }}.0 --no-interaction --no-progress
-            vendor/bin/phpunit
+            composer dump-autoload --optimize --strict-psr --strict-ambiguous
+            composer analyse
+            composer test -- --fail-on-warning --fail-on-risky --fail-on-deprecation --fail-on-phpunit-deprecation
           '
