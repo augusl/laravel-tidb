@@ -1,48 +1,51 @@
 laravel-tidb
 ================
 
-Laravel database driver for [TiDB](https://github.com/pingcap/tidb)
+Laravel database driver for [TiDB](https://github.com/pingcap/tidb), maintained here as a fork of [colopl/laravel-tidb](https://github.com/colopl/laravel-tidb).
 
 ## Requirements
 
-- PHP >= 8.0
-- Laravel 11
-- TiDB >= 7.0
+- Laravel 13 with PHP 8.3 or later, or Laravel 12 with PHP 8.2 or later
+- PDO MySQL
+- TiDB 7.0 or later
 
 ## Installation
 
-Install via composer
-
 ```sh
-composer require colopl/laravel-tidb
+composer require augusl/laravel-tidb:^2.0
 ```
 
-That's all. You can use database connection as usual.
+If you already require `colopl/laravel-tidb`, replace that entry in `composer.json` with `"augusl/laravel-tidb": "^2.0"` when updating your dependencies. Both packages use the same `Colopl\TiDB` namespace and cannot be installed together.
 
+Laravel discovers the service provider automatically. In `config/database.php`, copy your MySQL connection settings to a connection named `tidb`, set its `driver` to `tidb`, and configure the TiDB host, port and credentials. Use `DB_CONNECTION=tidb` for the default connection or select it explicitly with `DB::connection('tidb')`.
 
-## Features
+## Migrations
 
-- Added `autoRandom($shard_bits = null)` to `ColumnDefinition`
-- When user defines `$table->id()` in the migration file, it will add `PRIMARY KEY AUTO_RANDOM` to the schema instead of `PRIMARY KEY AUTO_INCREMENT` so that data gets distributed evenly.
-- Added Support for nested transactions (MySQL driver will throw an exception)
-- Added Support for adding/dropping multiple columns (MySQL driver will throw an exception)
+```php
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
-## Unsupported features
-
-1. Nesting transactions and then rolling them back will always rollback to the first transaction since `SAVEPOINT` is not supported by TiDB. In other words, rolling back with `$connection->rollBack()` will always rollback level to `0`.
-2. Adding and dropping multiple columns atomically is not fully supported. Defining multiple columns in migrations is supported but will be executed one by one and will not be atomic. Ex: `$table->dropColumn('title', 'content')`
-
-
-For unsupported features for TiDB itself, please see [MySQL Compatibility](https://docs.pingcap.com/tidb/stable/mysql-compatibility).
-
-
-### Testing
-You can run tests on docker by the following command.
-
-```sh
-make test
+Schema::connection('tidb')->create('events', function (Blueprint $table) {
+    $table->id();
+    $table->string('name')->index();
+    $table->timestamps();
+});
 ```
 
+On a TiDB connection, `$table->id()` creates a `BIGINT PRIMARY KEY AUTO_RANDOM` column. For a specific shard bit count, use `$table->bigInteger('id')->autoRandom(3)`. Other database connections keep their native Laravel schema behavior.
+
+Nested transactions use savepoints. Multiple schema changes may execute as separate statements. See [TiDB MySQL compatibility](https://docs.pingcap.com/tidb/stable/mysql-compatibility) for database limitations.
+
+## Testing
+
+Run the integration tests with Docker Compose.
+
+```sh
+docker compose run --build --rm test
+docker compose down
+```
+
+With local dependencies installed, run the SQL compilation tests without a server using `vendor/bin/phpunit tests/Schema/GrammarTest.php`. To run the full suite against a dedicated local TiDB instance, set `TIDB_TEST_SOCKET` to its Unix socket path. The suite creates and drops a temporary database.
 
 ## License
 Apache 2.0 - See [LICENSE](./LICENSE) for more information.

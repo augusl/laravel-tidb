@@ -36,7 +36,7 @@ class TestCase extends \Orchestra\Testbench\TestCase
     {
         /** @var Connection $conn */
         foreach ($this->app['db']->getConnections() as $conn) {
-            $tables = $conn->getSchemaBuilder()->getTables();
+            $tables = $conn->getSchemaBuilder()->getTables($conn->getDatabaseName());
             foreach ($tables as $table) {
                 $conn->query()->from($table['name'])->delete();
             }
@@ -50,8 +50,10 @@ class TestCase extends \Orchestra\Testbench\TestCase
             $database = $config['database'];
             $config['database'] = null;
             $pdo = (new MySqlConnector)->connect($config);
-            $_conn = new Connection($pdo, null, '', $config);
-            $_conn->select('CREATE DATABASE IF NOT EXISTS '.$database);
+            $pdo->exec('CREATE DATABASE '.$database);
+            register_shutdown_function(static function () use ($pdo, $database) {
+                $pdo->exec('DROP DATABASE '.$database);
+            });
 
             $conn = parent::getConnection();
 
@@ -60,10 +62,6 @@ class TestCase extends \Orchestra\Testbench\TestCase
             $builder->create('User', function(Blueprint $table) {
                 $table->id();
                 $table->string('name', 255);
-            });
-
-            register_shutdown_function(function() use ($builder, $conn, $database) {
-                $conn->select('DROP DATABASE '.$database);
             });
 
             static::$databasePrepared = true;

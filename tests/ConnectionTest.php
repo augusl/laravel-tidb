@@ -58,6 +58,20 @@ class ConnectionTest extends TestCase
         self::assertEquals($data->name, $name);
     }
 
+    public function testRollingBackAnInnerTransactionKeepsTheOuterWrite(): void
+    {
+        $conn = $this->getConnection();
+        $conn->beginTransaction();
+        $conn->table('User')->insert(['name' => 'outer']);
+        $conn->beginTransaction();
+        $conn->table('User')->insert(['name' => 'inner']);
+        $conn->rollBack();
+
+        self::assertSame(1, $conn->transactionLevel());
+        $conn->commit();
+        self::assertSame(['outer'], $conn->table('User')->pluck('name')->all());
+    }
+
     public function testReplicaReads()
     {
         $mode = 'leader-and-follower';
@@ -76,6 +90,7 @@ class ConnectionTest extends TestCase
         $this->expectExceptionMessage("SQLSTATE[42000]: Syntax error or access violation: 1231 Variable 'tidb_replica_read' can't be set to the value of 'random_name'");
 
         $config = config('database.connections.main');
+        $config['database'] = null;
         $config['replica_read'] = 'random_name';
         (new Connector)->connect($config);
     }

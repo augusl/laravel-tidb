@@ -21,8 +21,9 @@ return [
             'driver' => 'tidb',
             'host' => 'tidb',
             'port' => 4000,
+            'unix_socket' => getenv('TIDB_TEST_SOCKET') ?: '',
             'username' => 'root',
-            'database' => 'test_db',
+            'database' => 'laravel_tidb_test_'.getmypid(),
         ],
     ],
 

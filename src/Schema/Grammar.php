@@ -49,9 +49,7 @@ class Grammar extends MySqlGrammar
      */
     public function compileCreate(BaseBluePrint $blueprint, Fluent $command)
     {
-        $res = parent::compileCreate($blueprint, $command);
-        $res[0] = $this->compileCreateShards($res[0], $blueprint);
-        return $res;
+        return $this->compileCreateShards(parent::compileCreate($blueprint, $command), $blueprint);
     }
 
     /**

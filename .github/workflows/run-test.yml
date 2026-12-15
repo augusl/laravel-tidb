@@ -1,12 +1,28 @@
 name: Run tests
-on: [push]
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
   Run-PHPUnit:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - laravel: 12
+            php: '8.2'
+          - laravel: 13
+            php: '8.3'
+          - laravel: 13
+            php: '8.5'
     steps:
-      - name: Check out repository code
-        uses: actions/checkout@v4
-      - run: echo "💡 The ${{ github.repository }} repository has been cloned to the runner."
-      - run: echo "🖥️ The workflow is now ready to test your code on the runner."
-      - name: Run test with docker compose
-        run: docker compose run test
+      - uses: actions/checkout@v4
+      - run: docker compose build --build-arg PHP_VERSION=${{ matrix.php }} test
+      - name: Test against TiDB
+        run: |
+          docker compose run --rm test /bin/sh -ec '
+            composer update --with laravel/framework:^${{ matrix.laravel }}.0 --no-interaction --no-progress
+            vendor/bin/phpunit
+          '

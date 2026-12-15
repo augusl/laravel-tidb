@@ -1,5 +1,5 @@
 {
-  "name": "colopl/laravel-tidb",
+  "name": "augusl/laravel-tidb",
   "description": "Laravel database driver for PingCAP TiDB",
   "type": "library",
   "license": "Apache-2.0",
@@ -7,14 +7,17 @@
     {"name": "Takayasu Oyama", "email": "t-oyama@colopl.co.jp"}
   ],
   "require": {
-    "php": ">=8.2",
+    "php": "^8.2",
     "ext-json": "*",
     "ext-pdo": "*",
-    "laravel/framework": "~12"
+    "laravel/framework": "^12.0 || ^13.0"
+  },
+  "conflict": {
+    "colopl/laravel-tidb": "*"
   },
   "require-dev": {
-    "orchestra/testbench": "~10",
-    "phpunit/phpunit": "~11"
+    "orchestra/testbench": "^10.0 || ^11.0",
+    "phpunit/phpunit": "^11.5 || ^12.5"
   },
   "autoload": {
     "psr-4": {

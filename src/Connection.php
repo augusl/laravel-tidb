@@ -18,11 +18,22 @@
 
 namespace Colopl\TiDB;
 
+use Colopl\TiDB\Schema\Blueprint;
 use Colopl\TiDB\Schema\Grammar as SchemaGrammar;
 use Illuminate\Database\MySqlConnection;
 
 class Connection extends MySqlConnection
 {
+    public function getSchemaBuilder()
+    {
+        $builder = parent::getSchemaBuilder();
+        $builder->blueprintResolver(
+            static fn ($connection, $table, $callback) => new Blueprint($connection, $table, $callback)
+        );
+
+        return $builder;
+    }
+
     /**
      * @inheritDoc
      */

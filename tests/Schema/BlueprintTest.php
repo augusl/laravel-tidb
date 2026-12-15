@@ -101,4 +101,18 @@ class BlueprintTest extends TestCase
         self::assertEquals('0', $indexInfos[2]->Non_unique);
     }
 
+    public function testAutoRandomWithExplicitShardBits(): void
+    {
+        $conn = $this->getConnection();
+        $conn->getSchemaBuilder()->create('Test', function (Blueprint $table) {
+            $table->bigInteger('event_id')->autoRandom(3);
+            $table->string('name');
+        });
+
+        $ddl = $conn->selectOne('SHOW CREATE TABLE Test')->{'Create Table'};
+        self::assertStringContainsString('AUTO_RANDOM(3)', $ddl);
+
+        $id = $conn->table('Test')->insertGetId(['name' => 'event']);
+        self::assertSame('event', $conn->table('Test')->where('event_id', $id)->value('name'));
+    }
 }
