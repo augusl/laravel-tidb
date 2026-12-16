@@ -9,6 +9,9 @@ use Illuminate\Support\Collection;
 use LogicException;
 use PDO;
 
+/**
+ * @method int|string|null insertGetId(array<mixed> $values, ?string $sequence = null)
+ */
 class Builder extends BaseBuilder
 {
     public function getBindings()

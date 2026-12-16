@@ -17,7 +17,9 @@ composer require "augusl/laravel-tidb:^2.1"
 
 If you already require `colopl/laravel-tidb`, replace that entry in `composer.json` with `"augusl/laravel-tidb": "^2.1"` when updating your dependencies. Both packages use the same `Colopl\TiDB` namespace and cannot be installed together.
 
-Laravel discovers the service provider automatically. In `config/database.php`, copy your MySQL connection settings to a connection named `tidb`, set its `driver` to `tidb`, and configure the TiDB host, port and credentials. Create the database before running `php artisan migrate`. Use `DB_CONNECTION=tidb` for the default connection or select it explicitly with `DB::connection('tidb')`.
+Laravel discovers the service provider automatically. In `config/database.php`, copy your MySQL connection settings to a connection named `tidb`, set its `driver` to `tidb`, and configure the TiDB host, port and credentials. Use `DB_CONNECTION=tidb` for the default connection or select it explicitly with `DB::connection('tidb')`.
+
+If the connection reads `DB_URL`, use a `tidb://` URL or leave it unset. A `mysql://` URL overrides the configured driver and makes `id()` use `AUTO_INCREMENT`. Before running migrations, create the database and check that `DB::connection('tidb')->getDriverName()` returns `tidb`.
 
 **Upgrading from 2.0?** Review the [upgrade notes](CHANGELOG.md#upgrading-from-20) before updating. Version 2.1 rejects unsafe combinations of `groupLimit()` and validates foreign keys before creating a table.
 
@@ -81,6 +83,8 @@ For a composite primary key, put the `AUTO_RANDOM` column first, for example `$t
 When changing an existing column, repeat its original shard bit count and other attributes, for example `$table->bigInteger('id')->autoRandom(3)->comment('Event ID')->change()`.
 
 For existing `BIGINT UNSIGNED` keys, `insertGetId()` returns a decimal string when the value exceeds `PHP_INT_MAX`. Set `protected $keyType = 'string';` on Eloquent models using those keys to prevent an integer cast. Leave `$incrementing` enabled for server-generated IDs.
+
+On queries built from `Colopl\TiDB\Connection`, PHPStan infers `int|string|null` for `insertGetId()`. If your code requires an integer, check `is_int($id)` before returning it. A cast can lose precision. Inside `pretend()`, the insert is skipped, so the result can be `null` or the previous ID.
 
 ### Foreign keys
 

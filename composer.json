@@ -21,7 +21,7 @@
     "phpunit/phpunit": "^11.5 || ^12.5 || ^13.0"
   },
   "scripts": {
-    "analyse": "phpstan analyse src --level=max --memory-limit=512M --no-progress",
+    "analyse": "phpstan analyse src tests/types.php --level=max --memory-limit=512M --no-progress",
     "test": "phpunit"
   },
   "autoload": {

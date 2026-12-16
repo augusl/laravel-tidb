@@ -22,6 +22,7 @@ use Illuminate\Support\Fluent;
 
 /**
  * @method ColumnDefinition bigInteger(string $column, bool $autoIncrement = false, bool $unsigned = false)
+ * @method ColumnDefinition unsignedBigInteger(string $column, bool $autoIncrement = false)
  */
 class Blueprint extends BaseBlueprint
 {

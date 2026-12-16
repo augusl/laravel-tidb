@@ -1,3 +1,8 @@
+# v2.1.1 (2026-12-16)
+
+- PHPStan now recognizes `unsignedBigInteger()->autoRandom()` on the TiDB blueprint and infers `int|string|null` for `insertGetId()` on the TiDB query builder. Code that assumes an integer may need a type check. SQL and runtime behavior are unchanged.
+- Clarify how the `DB_URL` scheme selects the driver and how to verify the active connection before migrating.
+
 # v2.1.0 (2026-12-16)
 
 ## Upgrading from 2.0

@@ -23,9 +23,14 @@ use Colopl\TiDB\Query\Grammar as QueryGrammar;
 use Colopl\TiDB\Query\Processor;
 use Colopl\TiDB\Schema\Blueprint;
 use Colopl\TiDB\Schema\Grammar as SchemaGrammar;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Events\StatementPrepared;
 use Illuminate\Database\MySqlConnection;
+use Illuminate\Database\Query\Builder as BaseBuilder;
 
+/**
+ * @method Builder table(\Closure|BaseBuilder|Expression|\UnitEnum|string $table, ?string $as = null)
+ */
 class Connection extends MySqlConnection
 {
     public function getDriverTitle()
@@ -33,6 +38,7 @@ class Connection extends MySqlConnection
         return 'TiDB';
     }
 
+    /** @return Builder */
     public function query()
     {
         return new Builder($this);
